@@ -80,6 +80,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const V = (x,y,z) => new THREE.Vector3(x,y,z);
 const app = document.getElementById('app');
@@ -539,8 +540,8 @@ for (const sx of [-1,1]) mesh(B(.3, .085, 1.58), mat.dark, unit, sx*.36, .075, 0
 for (const sx of [-1,1]) for (const sz of [-1,1]) mesh(C(.07,.08,.04,24), mat.rubber, unit, sx*.72, .02, sz*.72);
 // yellow top cap
 mesh(RB(hwT*2 + .06, .07, hwT*2 + .06, .03, 4), mat.yellow, unit, 0, baseH + .03, 0);
-label('Base: truncated pyramid with ballast, power, storage and 4G', unit, V(.2, .03, .62), 'unit');
-label('Forklift pockets', unit, V(.6, .2, .6), 'unit');
+label('Base: truncated pyramid with ballast, power, storage and 4G', unit, V(.2, .03, .62), 'old');
+label('Forklift pockets', unit, V(.6, .2, .6), 'old');
 
 // panels on the sloped faces: logo on front + sides, service door + battery drawer at the back
 function onFace(obj, k, y, out = .006){
@@ -566,7 +567,7 @@ onFace(lockM, 2, .78, .03); lockM.position.x = .22;
 const drawerF = new THREE.Mesh(RB(.72, .18, .03, .025, 3), mat.yellow); drawerF.castShadow = true; onFace(drawerF, 2, .32, .016);
 const gripM = new THREE.Mesh(new THREE.CapsuleGeometry(.014, .22, 4, 10), mat.dark); gripM.rotation.z = Math.PI/2;
 onFace(gripM, 2, .35, .035);
-label('LiFePO4 battery drawer (optional, rear)', unit, V(0, .2, -.7), 'unit');
+label('LiFePO4 battery drawer (optional, rear)', unit, V(0, .2, -.7), 'old');
 const cabY0 = 0, cabH = baseH;
 
 // telescopic mast
@@ -578,7 +579,7 @@ const s2 = mesh(C(.06,.06,1,32), mat.galv, unit, 0, 0, mastZ);
 const c2 = mesh(new THREE.TorusGeometry(.062, .017, 12, 32), mat.yellow, unit, 0, 0, mastZ); c2.rotation.x = Math.PI/2;
 const s3 = mesh(C(.047,.047,1,32), mat.galv, unit, 0, 0, mastZ);
 const head = new THREE.Group(); unit.add(head);
-const mastLbl = label('Telescopic mast 3–6 m', unit, V(.12, 2.3, mastZ), 'unit');
+const mastLbl = label('Telescopic mast 3–6 m', unit, V(.12, 2.3, mastZ), 'old');
 
 function setMast(H){
   const b1 = cabY0 + cabH + .1, t1 = 3.05;
@@ -606,7 +607,7 @@ for (const sx of [-1,1]){
   const g = mesh(C(.022,.022,.01,24), mat.grille, head, sx*.13, armY - .045, .268); g.rotation.x = Math.PI/2;
 }
 mesh(new THREE.SphereGeometry(.009, 10, 8), mat.led, head, 0, armY + .05, .27);
-label('Smart head: computer, 4G/GPS, microphones', head, V(.34, armY - .1, 0), 'top');
+label('Smart head: computer, 4G/GPS, microphones', head, V(.34, armY - .1, 0), 'old');
 
 // cameras: rounded dome heads (black/yellow) hanging under the arm
 function frustumGeo(hfov, vfov){
@@ -658,11 +659,47 @@ mesh(new THREE.SphereGeometry(.045, 24, 16), mat.shell, head, 0, armY, NZ);
 const camL = makeCam(head, -1.1, armY - .03, 0, 0x2f7be0);
 const camR = makeCam(head,  1.1, armY - .03, 0, 0xf06a2b);
 const cam3 = makeCam(head, 0, armY - .03, NZ, 0x34b36b, .8);
-label('Thermal camera L', camL.tilt, V(0, -.11, 0), 'top');
-label('Thermal camera R · rotates in 15° steps', camR.tilt, V(0, -.11, 0), 'top');
-label('3rd camera', cam3.tilt, V(0, -.09, 0), 'top');
+label('Thermal camera L', camL.tilt, V(0, -.11, 0), 'old');
+label('Thermal camera R · rotates in 15° steps', camR.tilt, V(0, -.11, 0), 'old');
+label('3rd camera', cam3.tilt, V(0, -.09, 0), 'old');
 // world heights of the camera balls relative to mast top (for aiming)
 const CAM_DY = armY - .03 + BALL_Y, CAM3_DY = armY - .03 + BALL_Y*.8;
+// ===== 25-12-2026 (Jos): AreaInspect AI-M1 rev D.2 model instead of the old pyramid unit =====
+const D2 = { pL: V(-1.313, 5.004, -0.14), pR: V(1.313, 5.004, -0.14), p3: V(0, 4.25, -0.09) };
+{
+  const fix = (k, p, s) => {
+    scene.add(k.base); k.base.position.copy(p); k.base.scale.setScalar(1);
+    k.yaw.children.forEach(o => { if (o !== k.tilt) o.visible = false; });
+    k.tilt.position.y = 0;
+    k.tilt.children.forEach(o => { if (o !== k.cone) o.visible = false; });
+    k.cone.position.z = 0;
+  };
+  fix(camL, D2.pL); fix(camR, D2.pR); fix(cam3, D2.p3);
+  unit.visible = false;
+  const d2 = new THREE.Group(); scene.add(d2);
+  label('Arm camera pod R (thermal)', d2, V(-1.313, 4.93, -0.09), 'top');
+  label('Arm camera pod L (thermal)', d2, V(1.313, 4.93, -0.09), 'top');
+  label('Nose thermal camera', d2, V(0, 4.25, -0.09), 'top').userData.off = [95, 45];
+  label('Day cameras in the eyes', d2, V(0.125, 4.34, -0.1), 'top').userData.off = [-110, 20];
+  label('Head: computer, 4G/GPS, microphones', d2, V(-0.15, 4.5, -0.05), 'top').userData.off = [95, -70];
+  label('Base cabinet: equipment bay, winch, battery', d2, V(0.3, 0.6, -0.42), 'unit');
+  label('Telescopic mast', d2, V(0.05, 2.4, 0), 'unit');
+  label('Folding arms · 2.6 m stereo baseline', d2, V(0.9, 4.5, -0.03), 'top').userData.off = [-20, 75];
+  new GLTFLoader().loadAsync(new URL('monitoringunit-revD2.glb', import.meta.url).href).then(gl => {
+    const g = gl.scene;
+    g.traverse(o => { if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true;
+      const c = o.material.color; const m = o.material = o.material.clone();
+      if (c.r>0.85 && c.g>0.85 && c.b>0.8) { m.color.setRGB(0.95,0.95,0.93); m.metalness=0; m.roughness=0.55; }
+      else if (Math.abs(c.r-0.80)<0.04 && Math.abs(c.b-0.83)<0.04) { m.color.setRGB(0.80,0.81,0.83); m.metalness=0.85; m.roughness=0.32; }
+      else if (c.r<0.12 && c.g<0.12 && c.b<0.12) { m.metalness=0.2; m.roughness=0.35; }
+      else if (c.r>0.8 && c.g>0.6 && c.b<0.25) { m.metalness=0; m.roughness=0.45; }
+      else { m.metalness = Math.min(m.metalness ?? 0, 0.4); m.roughness = 0.5; }
+    });
+    g.scale.setScalar(0.001); g.rotation.y = Math.PI; d2.add(g);
+    window.__d2ready = true;
+  });
+}
+
 
 // ---------- mini wind turbine ----------
 const turbine = new THREE.Group(); turbine.position.set(0, 0, -22); scene.add(turbine);
@@ -761,29 +798,28 @@ function batPos(i, t, m, out){
 
 // ---------- modes ----------
 const MODES = {
-  unit:   { H:5.8, cam:[6.5,3.6,8.5],   target:[0,2.9,0],    wide:false, labels:'unit', scene:null,
-            cap:'AreaInspect unit: a single truncated-pyramid base holding ballast, power, storage and 4G, logo on three sides, optional battery drawer at the rear and a 3–6 m telescopic mast. Drag to rotate, pinch to zoom.' },
-  top:    { H:5.8, cam:[2.4,6.3,-3.3],  target:[0,5.8,-.15], wide:true,  labels:'top',  scene:null,
-            cap:'Integrated head: two round thermal cameras (640×512, ±50°) 2.2 m apart, rotating in 15° steps; a third camera on a short neck in front of the mast, facing the target. Computer, 4G/GPS and the bat and bird microphones sit inside the round centre unit, nothing sticks out.' },
-  wind:   { H:5.8, cam:[17,10,13],      target:[0,6,-11],    wide:true,  labels:'wind', scene:'turbine', coneLen:27,
-            cap:'Wind turbine mode: unit approx. 22 m south of the turbine, mast at 5.8 m. Both cameras look at the rotor in parallel (3D stereo); the third camera watches the whole turbine.' },
-  gebouw: { H:3.8, cam:[12,8,9],        target:[0,2.5,-10],  wide:true,  labels:'gebouw', scene:'building', coneLen:21,
-            cap:'Building mode: unit 10 m diagonally in front of the corner, mast at 3.8 m. Left camera on the left facade, right camera on the right facade, third camera on the eaves. Orange = roost entrance.' }
+  unit:   { H:4.0, cam:[6.5,3.4,8.5],   target:[0,2.6,0],    wide:false, labels:'unit', scene:null,
+            cap:'AreaInspect AI-M1: mobile mast trailer with a base cabinet (equipment bay at the front, winch and battery at the rear), a telescopic mast and a bat-shaped camera head with folding arms. Drag to rotate, pinch to zoom.' },
+  top:    { H:4.0, cam:[1.3,4.9,-4.3],  target:[0,4.5,-.1], wide:true,  labels:'top',  scene:null,
+            cap:'Camera head: two thermal camera pods at the ends of the folding arms, 2.6 m apart for 3D stereo; a thermal camera in the nose and day cameras in the eyes. Computer, 4G/GPS and the bat and bird microphones sit inside the head.' },
+  wind:   { H:4.0, cam:[17,10,13],      target:[0,6,-11],    wide:true,  labels:'wind', scene:'turbine', coneLen:27,
+            cap:'Wind turbine mode: unit approx. 22 m south of the turbine. Both arm cameras look at the rotor in parallel (3D stereo); the nose camera watches the whole turbine.' },
+  gebouw: { H:4.0, cam:[12,8,9],        target:[0,2.5,-10],  wide:true,  labels:'gebouw', scene:'building', coneLen:21,
+            cap:'Building mode: unit 10 m diagonally in front of the corner. Left arm camera on the left facade, right arm camera on the right facade, nose camera on the eaves. Orange = roost entrance.' },
 };
 function aim(from, to){
   const dx = to.x-from.x, dy = to.y-from.y, dz = to.z-from.z;
   return { yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx,dz)) };
 }
 function aimsFor(m){
-  const H = MODES[m].H;
-  const pL = V(-1.1, H+CAM_DY, mastZ), pR = V(1.1, H+CAM_DY, mastZ), p3 = V(0, H+CAM3_DY, mastZ+NZ);
+  const pL = D2.pL, pR = D2.pR, p3 = D2.p3;
   if (m === 'gebouw'){
     const tL = building.localToWorld(V(0, 2.6, D/2));
     const tR = building.localToWorld(V(W/2, 2.6, 0));
     return [aim(pL,tL), aim(pR,tR), aim(p3, V(0, WH, -10))];
   }
   const hubT = V(0, 11.8, -22);
-  const a = aim(V(0,H+CAM_DY,mastZ), hubT);
+  const a = aim(V(0,D2.pL.y,mastZ), hubT);
   return [a, { ...a }, aim(p3, V(0, 8.5, -22))];
 }
 const cams = [camL, camR, cam3];
@@ -906,13 +942,13 @@ const camKeysWind = (() => {
   const K = [
     [0,    [9.5,4.2,13.5],  [0,3.0,0]],
     [3.5,  [7.5,3.6,11],    [0,3.0,0]],
-    [7,    [1.2,1.25,3.3],  [0,.9,0]],
-    [10,   [3.6,3.8,3.2],   [0,4.2,0]],
-    [13,   [2.6,6.3,-3.9],  [0,5.85,0]],
-    [14.5, [.7,6.25,-4.3],  [0,5.85,0]],
-    [16,   [0,6.25,-4.35],  [0,5.85,0]],
-    [17.5, [-.7,6.25,-4.3], [0,5.85,0]],
-    [19,   [-2.4,6.2,-3.9], [0,5.85,0]],
+    [7,    [2.3,1.7,3.7],  [0,1.3,0]],
+    [10,   [3.6,3.4,3.4],   [0,3.7,0]],
+    [13,   [2.5,4.95,-3.6],  [0,4.42,0]],
+    [14.5, [.7,4.85,-3.95],  [0,4.42,0]],
+    [16,   [0,4.85,-4.0],  [0,4.42,0]],
+    [17.5, [-.7,4.85,-3.95], [0,4.42,0]],
+    [19,   [-2.4,4.9,-3.6], [0,4.42,0]],
     [21,   [-10,6.5,4],     [0,4.5,-6]]
   ];
   const Cc = [0,5,-10], R = 25;
@@ -934,13 +970,13 @@ const camKeysBuild = (() => {
   const K = [
     [0,    [9.5,3.6,13.5],  [0,2.2,0]],
     [3.5,  [7.5,3.0,11],    [0,2.2,0]],
-    [7,    [1.2,1.25,3.3],  [0,.9,0]],
-    [10,   [3.4,2.8,3.0],   [0,3.0,0]],
-    [13,   [2.6,4.3,-3.9],  [0,3.85,0]],
-    [14.5, [.7,4.25,-4.3],  [0,3.85,0]],
-    [16,   [0,4.25,-4.35],  [0,3.85,0]],
-    [17.5, [-.7,4.25,-4.3], [0,3.85,0]],
-    [19,   [-2.4,4.2,-3.9], [0,3.85,0]],
+    [7,    [2.3,1.7,3.7],  [0,1.3,0]],
+    [10,   [3.6,3.4,3.4],   [0,3.7,0]],
+    [13,   [2.5,4.95,-3.6],  [0,4.42,0]],
+    [14.5, [.7,4.85,-3.95],  [0,4.42,0]],
+    [16,   [0,4.85,-4.0],  [0,4.42,0]],
+    [17.5, [-.7,4.85,-3.95], [0,4.42,0]],
+    [19,   [-2.4,4.9,-3.6], [0,4.42,0]],
     [21,   [13,8,14],       [0,3,-9.3]]
   ];
   const Cc = [0,3,-9.3], R = 30;
@@ -1001,10 +1037,11 @@ function drawOverlay(ctx, t, S){
     const txt = o.element.textContent, w = ctx.measureText(txt).width + 14*k, h = 20*k;
     const ax = (fv.x + 1)/2*S, ay = (1 - fv.y)/2*S;
     // text sits UNDER the item (short leader line), so the item itself stays visible
-    let x = ax, y = ay + 16*k + h/2;
+    const off = o.userData.off;
+    let x = off ? ax + off[0]*k : ax, y = off ? ay + off[1]*k : ay + 16*k + h/2;
     x = Math.min(S - w/2 - m, Math.max(w/2 + m, x));
     y = Math.min(S - h/2 - m - 30*k, Math.max(h/2 + m, y));
-    boxes.push({ x, y, w, h, txt, ax, ay });
+    boxes.push({ x, y, w, h, txt, ax, ay, off: !!off });
   });
   boxes.sort((a, b) => a.y - b.y);
   const placed = [];
@@ -1016,9 +1053,9 @@ function drawOverlay(ctx, t, S){
       if (b.y > S - b.h/2 - m - 30*k){ b.y = S - b.h/2 - m - 30*k; break; }
     }
     placed.push(b);
-    if (b.ay < b.y - b.h/2 - 2*k){
+    if (b.off || b.ay < b.y - b.h/2 - 2*k){
       ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.2*k;
-      ctx.beginPath(); ctx.moveTo(b.ax, b.ay + 3*k); ctx.lineTo(b.x, b.y - b.h/2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(b.ax, b.ay); ctx.lineTo(b.off ? (b.x < b.ax ? b.x + b.w/2 : b.x - b.w/2) : b.x, b.off ? b.y : b.y - b.h/2); ctx.stroke();
       ctx.fillStyle = '#f5c000'; ctx.beginPath(); ctx.arc(b.ax, b.ay, 2.6*k, 0, Math.PI*2); ctx.fill();
     }
     ctx.fillStyle = 'rgba(15,18,24,.86)';
